@@ -6,3 +6,6 @@ data/raw/
 data/warehouse/
 *.duckdb
 *.duckdb.wal
+reports/
+.ruff_cache/
+*.egg-info/

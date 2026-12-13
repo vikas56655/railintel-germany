@@ -1,6 +1,8 @@
 """Import Bahn-Vorhersage daily Parquet files into a separate historical mart."""
+
 import argparse
 from pathlib import Path
+
 import duckdb
 
 SQL = """
@@ -22,11 +24,14 @@ SELECT stop_id, category, is_arrival,
  / nullif(count(*) FILTER (WHERE NOT is_cancelled AND reported_at IS NOT NULL),0) AS punctuality
 FROM archive_events GROUP BY 1,2,3,4;
 """
-def load(db, path: Path, bounds=(5.8,50.2,9.5,52.6)):
+
+
+def load(db, path: Path, bounds=(5.8, 50.2, 9.5, 52.6)):
     """Bounding box is a coarse NRW pilot, not an administrative boundary."""
     db.execute("SET TimeZone='UTC'")
     db.execute(SQL)
-    db.execute("""CREATE OR REPLACE TEMP TABLE incoming AS
+    db.execute(
+        """CREATE OR REPLACE TEMP TABLE incoming AS
         SELECT sha256(concat_ws('|',trip_id::VARCHAR,stop_id::VARCHAR,
                  stop_sequence::VARCHAR,is_arrival::VARCHAR,time_schedule::VARCHAR)) AS event_id,
           trip_id::VARCHAR AS trip_id, stop_id::VARCHAR AS stop_id,
@@ -40,7 +45,9 @@ def load(db, path: Path, bounds=(5.8,50.2,9.5,52.6)):
           AND is_cancelled IS NOT NULL
         QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY updated_at DESC,
             reported_at DESC NULLS LAST, is_cancelled DESC, category DESC NULLS LAST) = 1
-        """, [path.name,str(path),bounds[0],bounds[2],bounds[1],bounds[3]])
+        """,
+        [path.name, str(path), bounds[0], bounds[2], bounds[1], bounds[3]],
+    )
     db.execute("BEGIN")
     try:
         db.execute("""DELETE FROM archive_events a USING incoming i
@@ -53,14 +60,17 @@ def load(db, path: Path, bounds=(5.8,50.2,9.5,52.6)):
         raise
     return db.execute("SELECT count(*) FROM incoming").fetchone()[0]
 
+
 def main():
-    p=argparse.ArgumentParser()
+    p = argparse.ArgumentParser()
     p.add_argument("files", nargs="+", type=Path)
     p.add_argument("--db", type=Path, default=Path("data/warehouse/railintel.duckdb"))
-    args=p.parse_args()
-    args.db.parent.mkdir(parents=True,exist_ok=True)
+    args = p.parse_args()
+    args.db.parent.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(args.db)) as db:
         for path in args.files:
-            print(path, load(db,path), "eligible unique final events")
-if __name__=="__main__":
+            print(path, load(db, path), "eligible unique final events")
+
+
+if __name__ == "__main__":
     main()
