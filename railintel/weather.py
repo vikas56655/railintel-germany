@@ -14,7 +14,7 @@ FIELDS = ("temperature_2m", "precipitation", "snowfall", "wind_speed_10m", "wind
 
 def fetch(station, start, end, root):
     if date.fromisoformat(start) > date.fromisoformat(end):
-        raise ValueError("Start must precede end")
+        raise ValueError("Start must not be after end")
     params = dict(
         latitude=station["latitude"],
         longitude=station["longitude"],
